@@ -3,14 +3,9 @@ import re
 from io import BytesIO
 
 import pytest
-from fastapi.testclient import TestClient
 from PIL import Image
 
-from backend.app.main import app
 from backend.app.services import guidance_service
-
-
-client = TestClient(app)
 
 
 @pytest.mark.parametrize("category", ["plastic", "paper", "cardboard", "glass", "metal", "general_waste"])
@@ -59,7 +54,7 @@ def test_glass_guidance_distinguishes_provider_acceptance():
     "missing source",
     "invalid local acceptance",
 ])
-def test_invalid_database_returns_server_error(monkeypatch, tmp_path, problem):
+def test_invalid_database_returns_server_error(client, monkeypatch, tmp_path, problem):
     path = tmp_path / "invalid_guidance.json"
     database = json.loads(guidance_service.GUIDANCE_PATH.read_text(encoding="utf-8"))
     match problem:

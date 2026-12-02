@@ -1,26 +1,18 @@
-from fastapi.testclient import TestClient
-
-from backend.app.main import app
-
-
-client = TestClient(app)
-
-
-def test_root():
+def test_root(client):
     response = client.get("/")
 
     assert response.status_code == 200
     assert response.json() == {"message": "Welcome to SortSmart API"}
 
 
-def test_health():
+def test_health(client):
     response = client.get("/api/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "service": "SortSmart API"}
 
 
-def test_swagger_ui():
+def test_swagger_ui(client):
     response = client.get("/docs")
 
     assert response.status_code == 200

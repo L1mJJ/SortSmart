@@ -8,11 +8,29 @@ Use Python 3.13 from the repository root. Create a virtual environment and insta
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r backend/requirements.txt
-$env:SORTSMART_CLASSIFIER = 'mock'
+Copy-Item .env.example .env
 python -m uvicorn backend.app.main:app --reload
 ```
 
-On macOS or Linux, activate with `source .venv/bin/activate` and set `export SORTSMART_CLASSIFIER=mock` before starting Uvicorn. The local API base URL is `http://127.0.0.1:8000` and Swagger UI is at `http://127.0.0.1:8000/docs`.
+On macOS or Linux, run the following from the repository root.
+
+```sh
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+cp .env.example .env
+python -m uvicorn backend.app.main:app --reload
+```
+
+Copy the example only when creating a new local configuration. It explicitly enables the mock classifier and leaves the frontend allowlist empty. The backend reads `.env` from the repository root regardless of the working directory. Process environment values take precedence, including empty values. For example, set `$env:SORTSMART_CLASSIFIER = 'mock'` in PowerShell or `export SORTSMART_CLASSIFIER=mock` in a POSIX shell to enable the mock without a file. Restart the backend after changing configuration.
+
+| Variable | Behavior |
+| --- | --- |
+| `SORTSMART_CLASSIFIER` | Set to `mock` to enable the development fixture. A valid classification upload returns `503` when the setting is missing, empty, or unsupported. |
+| `SORTSMART_ALLOWED_ORIGINS` | Optional comma-separated HTTP or HTTPS origins. Spaces around entries, empty entries, and duplicates are ignored. Each origin must contain a host and may contain a port. Wildcards, paths (including trailing slashes), queries, fragments, and user information cause startup to fail. An empty list grants no cross-origin access. |
+| `GEMINI_API_KEY` | Reserved for the future Member 4 adapter. Stage 11B does not read or use it. |
+
+The local API base URL is `http://127.0.0.1:8000` and its same-origin Swagger UI is at `http://127.0.0.1:8000/docs`. Git ignores the real `.env` and allows the `.env.example` template to be shared.
 
 ## API and frontend handover (Member 2)
 
@@ -61,13 +79,24 @@ Application errors have a string `detail`, for example `{"detail":"Uploaded file
 }
 ```
 
-For a separately hosted React frontend, confirm its exact scheme, host, and port for each environment before configuring FastAPI CORS. Allow only those origins, the API methods and request headers the frontend uses, and expose `X-SortSmart-Classifier` if browser code needs to read it. CORS configuration is pending the actual frontend origin.
+For a separately hosted frontend, confirm its exact scheme, host, and port for each environment with Member 2. For example, `SORTSMART_ALLOWED_ORIGINS=http://localhost:5173,https://frontend.example` illustrates a development origin and a hosted origin. Port `5173` is an example. `localhost` and `127.0.0.1` are distinct origins.
+
+For allowed origins, CORS permits `GET` and `POST`, allows `Content-Type` for uploads alongside standard CORS-safelisted headers, and exposes `X-SortSmart-Classifier`. Credentialed CORS is disabled. CORS governs which browser scripts can read cross-origin responses. Use separate authentication and network controls where access restrictions are required. Requests from command-line clients can still reach the API.
+
+To verify locally, open Swagger UI and submit a valid JPEG, PNG, or WebP to `POST /api/classify`. With mock mode enabled, expect `200` and `X-SortSmart-Classifier: mock`. To check CORS, add `http://localhost:5173` as a temporary example origin and restart. Run the following with `curl` on macOS/Linux or `curl.exe` on Windows.
+
+```sh
+curl -i -X OPTIONS http://127.0.0.1:8000/api/classify -H "Origin: http://localhost:5173" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type"
+curl -i http://127.0.0.1:8000/api/classify -H "Origin: http://localhost:5173" -F "image=@sample.png"
+```
+
+Expect `200` and `Access-Control-Allow-Origin: http://localhost:5173` on both responses. The upload should also expose `X-SortSmart-Classifier`. Repeat the preflight with an unlisted origin and expect `400` without `Access-Control-Allow-Origin`. With an empty allowlist, the API grants no cross-origin access and the preflight receives the route's normal `405`.
 
 ## Gemini provider handover (Member 4)
 
 - Implement the synchronous `classify(self, image_bytes: bytes, media_type: str) -> object` method and a stable `name` string suitable for the `X-SortSmart-Classifier` response header. The backend passes the original validated bytes and normalized `image/jpeg`, `image/png`, or `image/webp` media type.
 - Return a candidate with `item`, `category`, `explanation`, and `uncertain`. `ClassificationResult` requires nonempty strings for the item and explanation, one of the six category identifiers above, and a strict boolean for uncertainty. Set `uncertain` when the image or result is ambiguous so the backend can select general guidance.
-- Add an explicit provider selection through `SORTSMART_CLASSIFIER` when the adapter is implemented. Obtain the API key from a server-side environment variable or deployment secret store. Keep it out of the repository, frontend, logs, and API responses.
+- Add an explicit provider selection through `SORTSMART_CLASSIFIER` when the adapter is implemented. The template reserves `GEMINI_API_KEY` for that integration. Supply real credentials through a server-side environment variable or deployment secret store. Keep them out of the repository, frontend, logs, and API responses.
 - Bound the provider call with an explicit request timeout. If retries are used, cap them within the overall request budget. A synchronous provider call occupies a worker thread while waiting. Initialize a reusable client per process if the SDK supports concurrent use, and close it during application shutdown. Account for SDK thread-safety and surface initialization or configuration failures as provider unavailability.
 - Raise `ClassifierUnavailable` for timeouts, transport failures, credential rejection, rate limits, or service unavailability. The endpoint returns `503`. Raise `InvalidClassificationResponse` when a completed response cannot be parsed into a candidate, or let schema validation reject a malformed candidate. Both return `502`. The client receives fixed error details for both statuses.
 

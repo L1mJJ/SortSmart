@@ -3,19 +3,14 @@ from tempfile import SpooledTemporaryFile
 from unittest.mock import Mock
 
 import pytest
-from fastapi.testclient import TestClient
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 from starlette import formparsers
 
 from backend.app import config
-from backend.app.main import app
 
 
-client = TestClient(app)
-
-
-def test_submit_image(monkeypatch):
+def test_submit_image(client, monkeypatch):
     monkeypatch.setenv("SORTSMART_CLASSIFIER", "mock")
     with BytesIO() as buffer, Image.new("RGB", (2, 2)) as image:
         image.save(buffer, format="JPEG")
@@ -45,7 +40,7 @@ def test_submit_image(monkeypatch):
     }
 
 
-def test_missing_image():
+def test_missing_image(client):
     response = client.post(
         "/api/classify", files={"other": ("example.jpg", b"data", "image/jpeg")}
     )
@@ -54,7 +49,7 @@ def test_missing_image():
     assert response.json()["detail"][0]["loc"] == ["body", "image"]
 
 
-def test_empty_image():
+def test_empty_image(client):
     response = client.post(
         "/api/classify", files={"image": ("empty.jpg", b"", "image/jpeg")}
     )
@@ -62,7 +57,7 @@ def test_empty_image():
     assert response.status_code == 400
 
 
-def test_oversized_upload():
+def test_oversized_upload(client):
     response = client.post(
         "/api/classify", files={"image": ("upload.jpg", b"x" * 5_242_881, "image/jpeg")}
     )
@@ -79,7 +74,7 @@ def png_with_text(text):
 
 
 @pytest.mark.parametrize(("extra_bytes", "expected_status"), [(0, 200), (1, 413)])
-def test_valid_image_at_upload_boundary(monkeypatch, extra_bytes, expected_status):
+def test_valid_image_at_upload_boundary(client, monkeypatch, extra_bytes, expected_status):
     monkeypatch.setenv("SORTSMART_CLASSIFIER", "mock")
     target_size = 5 * 1024 * 1024 + extra_bytes
     # Size the PNG with a valid uncompressed text chunk.
@@ -100,7 +95,7 @@ def test_valid_image_at_upload_boundary(monkeypatch, extra_bytes, expected_statu
     (False, True, True, 400, "Uploaded file contains invalid or corrupted image data"),
     (False, False, True, 500, "Unable to close the uploaded image"),
 ])
-def test_upload_resource_failures(monkeypatch, read_fails, invalid_image, close_fails, expected_status, detail):
+def test_upload_resource_failures(client, monkeypatch, read_fails, invalid_image, close_fails, expected_status, detail):
     events = []
 
     class TestUploadFile(SpooledTemporaryFile):

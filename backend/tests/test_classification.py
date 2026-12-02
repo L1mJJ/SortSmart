@@ -2,16 +2,11 @@ from io import BytesIO
 from unittest.mock import Mock
 
 import pytest
-from fastapi.testclient import TestClient
 from PIL import Image
 
 from backend.app import config
-from backend.app.main import app
 from backend.app.services.classification_service import ClassifierUnavailable
 from backend.app.services.guidance_service import get_guidance
-
-
-client = TestClient(app)
 
 
 @pytest.fixture
@@ -41,7 +36,7 @@ def provider(monkeypatch, candidate):
 
 
 @pytest.mark.parametrize("category", ["plastic", "paper", "cardboard", "glass", "metal", "general_waste"])
-def test_supported_categories_and_uncertainty(valid_upload, candidate, provider, category):
+def test_supported_categories_and_uncertainty(client, valid_upload, candidate, provider, category):
     candidate.update(category=category, uncertain=True)
 
     response = client.post("/api/classify", files={"image": valid_upload})
@@ -56,7 +51,7 @@ def test_supported_categories_and_uncertainty(valid_upload, candidate, provider,
 
 
 @pytest.mark.parametrize("category", ["plastic", "paper", "cardboard", "glass", "metal", "general_waste"])
-def test_confident_classification_uses_category_guidance(valid_upload, candidate, provider, category):
+def test_confident_classification_uses_category_guidance(client, valid_upload, candidate, provider, category):
     candidate["category"] = category
 
     response = client.post("/api/classify", files={"image": valid_upload})
@@ -76,7 +71,7 @@ def assert_invalid_response(response):
 
 
 @pytest.mark.parametrize("field", ["item", "category", "explanation", "uncertain"])
-def test_missing_response_field(valid_upload, candidate, provider, field):
+def test_missing_response_field(client, valid_upload, candidate, provider, field):
     del candidate[field]
 
     assert_invalid_response(client.post("/api/classify", files={"image": valid_upload}))
@@ -94,21 +89,21 @@ def test_missing_response_field(valid_upload, candidate, provider, field):
     ("uncertain", "false"),
     ("uncertain", 0),
 ])
-def test_invalid_response_field(valid_upload, candidate, provider, field, value):
+def test_invalid_response_field(client, valid_upload, candidate, provider, field, value):
     candidate[field] = value
 
     assert_invalid_response(client.post("/api/classify", files={"image": valid_upload}))
 
 
 @pytest.mark.parametrize("result", [None, [], "unstructured text"])
-def test_invalid_provider_response(valid_upload, provider, result):
+def test_invalid_provider_response(client, valid_upload, provider, result):
     provider.classify.return_value = result
 
     assert_invalid_response(client.post("/api/classify", files={"image": valid_upload}))
 
 
 @pytest.mark.parametrize("error", [ClassifierUnavailable, RuntimeError])
-def test_provider_failure(valid_upload, provider, error):
+def test_provider_failure(client, valid_upload, provider, error):
     provider.classify.side_effect = error("internal provider details")
 
     response = client.post("/api/classify", files={"image": valid_upload})
@@ -118,7 +113,7 @@ def test_provider_failure(valid_upload, provider, error):
 
 
 @pytest.mark.parametrize("setting", [None, "", "unknown"])
-def test_provider_not_configured(monkeypatch, valid_upload, setting):
+def test_provider_not_configured(client, monkeypatch, valid_upload, setting):
     if setting is None:
         monkeypatch.delenv("SORTSMART_CLASSIFIER", raising=False)
     else:
@@ -137,7 +132,7 @@ def test_provider_not_configured(monkeypatch, valid_upload, setting):
     (b"data", "application/octet-stream", 415),
     (b"x" * 5_242_881, "image/png", 413),
 ])
-def test_invalid_upload_skips_provider(provider, data, media_type, status_code):
+def test_invalid_upload_skips_provider(client, provider, data, media_type, status_code):
     response = client.post(
         "/api/classify", files={"image": ("upload.png", data, media_type)}
     )

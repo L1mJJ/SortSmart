@@ -3,13 +3,7 @@ from struct import pack
 from zlib import crc32
 
 import pytest
-from fastapi.testclient import TestClient
 from PIL import Image
-
-from backend.app.main import app
-
-
-client = TestClient(app)
 
 
 def make_image(image_format: str) -> bytes:
@@ -23,7 +17,7 @@ def make_image(image_format: str) -> bytes:
     ("PNG", "image/png"),
     ("WEBP", "image/webp"),
 ])
-def test_supported_image_formats(monkeypatch, image_format: str, media_type: str):
+def test_supported_image_formats(client, monkeypatch, image_format: str, media_type: str):
     monkeypatch.setenv("SORTSMART_CLASSIFIER", "mock")
     payload = make_image(image_format)
     response = client.post(
@@ -41,7 +35,7 @@ def test_supported_image_formats(monkeypatch, image_format: str, media_type: str
     ("GIF", "image/jpeg"),
     ("PNG", "image/jpeg"),
 ])
-def test_unsupported_or_mismatched_media_type(image_format: str, media_type: str):
+def test_unsupported_or_mismatched_media_type(client, image_format: str, media_type: str):
     response = client.post(
         "/api/classify", files={"image": ("upload.jpg", make_image(image_format), media_type)}
     )
@@ -49,7 +43,7 @@ def test_unsupported_or_mismatched_media_type(image_format: str, media_type: str
     assert response.status_code == 415
 
 
-def test_text_disguised_as_jpeg():
+def test_text_disguised_as_jpeg(client):
     response = client.post(
         "/api/classify", files={"image": ("upload.jpg", b"plain text", "image/jpeg")}
     )
@@ -57,7 +51,7 @@ def test_text_disguised_as_jpeg():
     assert response.status_code == 400
 
 
-def test_truncated_jpeg():
+def test_truncated_jpeg(client):
     response = client.post(
         "/api/classify", files={"image": ("upload.jpg", make_image("JPEG")[:-2], "image/jpeg")}
     )
@@ -65,7 +59,7 @@ def test_truncated_jpeg():
     assert response.status_code == 400
 
 
-def test_excessive_dimensions():
+def test_excessive_dimensions(client):
     payload = make_image("PNG")
     # Replace the IHDR dimensions and checksum without allocating a large image.
     header = b"IHDR" + pack(">II", 5_001, 5_000) + payload[24:29]
@@ -80,7 +74,7 @@ def test_excessive_dimensions():
 
 @pytest.mark.filterwarnings("error::PIL.Image.DecompressionBombWarning")
 @pytest.mark.parametrize("pixel_threshold", [3, 1])
-def test_decompression_bomb_protection(monkeypatch, pixel_threshold: int):
+def test_decompression_bomb_protection(client, monkeypatch, pixel_threshold: int):
     payload = make_image("PNG")
     monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", pixel_threshold)
     response = client.post(
