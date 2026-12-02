@@ -17,13 +17,13 @@ router = APIRouter(prefix="/api", tags=["Classification"])
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
 
-@router.post("/classify")
-def submit_image(image: Annotated[UploadFile, File()], response: Response) -> ClassificationResponse:
+def _read_validated_image(image: UploadFile) -> tuple[bytes, str]:
     try:
-        content_type = image.content_type
         data = image.file.read(MAX_IMAGE_SIZE + 1)
-    finally:
-        image.file.close()
+    except Exception as exc:
+        raise HTTPException(
+            status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Unable to read the uploaded image"
+        ) from exc
 
     size = len(data)
     if size == 0:
@@ -35,11 +35,29 @@ def submit_image(image: Annotated[UploadFile, File()], response: Response) -> Cl
         )
 
     try:
-        media_type = validate_image(data, content_type)
+        media_type = validate_image(data, image.content_type)
     except UnsupportedImageType as exc:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail=str(exc)) from exc
     except InvalidImage as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return data, media_type
+
+
+@router.post("/classify")
+def submit_image(image: Annotated[UploadFile, File()], response: Response) -> ClassificationResponse:
+    validated = False
+    try:
+        data, media_type = _read_validated_image(image)
+        validated = True
+    finally:
+        try:
+            image.file.close()
+        except Exception as exc:
+            # Preserve any read or validation error already being raised.
+            if validated:
+                raise HTTPException(
+                    status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Unable to close the uploaded image"
+                ) from exc
 
     try:
         provider = config.get_classification_provider()

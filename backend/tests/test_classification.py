@@ -55,6 +55,20 @@ def test_supported_categories_and_uncertainty(valid_upload, candidate, provider,
     provider.classify.assert_called_once_with(valid_upload[1], "image/png")
 
 
+@pytest.mark.parametrize("category", ["plastic", "paper", "cardboard", "glass", "metal", "general_waste"])
+def test_confident_classification_uses_category_guidance(valid_upload, candidate, provider, category):
+    candidate["category"] = category
+
+    response = client.post("/api/classify", files={"image": valid_upload})
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "success": True,
+        "result": candidate,
+        "guidance": get_guidance(category).model_dump(),
+    }
+
+
 def assert_invalid_response(response):
     assert response.status_code == 502
     assert response.json() == {"detail": "Classification provider returned an invalid response"}
