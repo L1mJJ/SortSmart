@@ -1,0 +1,56 @@
+{
+  "plastic": {
+    "preparation": [
+      "Empty the container.",
+      "Clean and remove excess residue."
+    ],
+    "disposal": "Check whether the plastic type is accepted by local recycling collectors.",
+    "local_acceptance": "Ask the collector which plastic types and container formats they accept.",
+    "source": "Pending verification"
+  },
+  "paper": {
+    "preparation": [
+      "Keep the paper dry.",
+      "Separate clean paper from paper with food or grease on it."
+    ],
+    "disposal": "Ask a local recycling collector whether it accepts this type of paper.",
+    "local_acceptance": "Check separately for coated, laminated or shredded paper.",
+    "source": "Pending verification"
+  },
+  "cardboard": {
+    "preparation": [
+      "Empty and flatten boxes where practical.",
+      "Separate liners and keep the cardboard dry."
+    ],
+    "disposal": "Confirm that a local recycling collector accepts the cardboard before setting it out.",
+    "local_acceptance": "Ask about coated cardboard and boxes with food residue.",
+    "source": "Pending verification"
+  },
+  "glass": {
+    "preparation": [
+      "Empty intact bottles or jars and remove excess residue.",
+      "Keep broken glass separate and ask the disposal provider how to handle it safely."
+    ],
+    "disposal": "Check whether a local collector or drop-off point accepts the type of glass.",
+    "local_acceptance": "Check separately for glassware, mirrors and window glass.",
+    "source": "Pending verification"
+  },
+  "metal": {
+    "preparation": [
+      "Empty ordinary food or drink cans and remove excess residue.",
+      "Ask the disposal provider how to handle sharp, pressurised or contaminated items."
+    ],
+    "disposal": "Check whether a local recycling collector or scrap facility accepts the item.",
+    "local_acceptance": "Ask which metal items are accepted and whether they require separate collection.",
+    "source": "Pending verification"
+  },
+  "general_waste": {
+    "preparation": [
+      "Check the label or packaging to verify the material.",
+      "Keep the item separate while you confirm how to dispose of it."
+    ],
+    "disposal": "Consult an appropriate local disposal provider to confirm how to handle the item, including whether it needs separate collection.",
+    "local_acceptance": "The appropriate disposal option depends on the item and the services available locally.",
+    "source": "Pending verification"
+  }
+}

@@ -20,8 +20,8 @@ class InvalidImage(ValueError):
     """The uploaded image cannot be safely decoded."""
 
 
-def validate_image(data: bytes, content_type: str | None) -> None:
-    """Verify the image format and decode its primary frame."""
+def validate_image(data: bytes, content_type: str | None) -> str:
+    """Verify the image, decode its primary frame and return its media type."""
     media_type = (content_type or "").partition(";")[0].strip().lower()
     expected_format = SUPPORTED_MEDIA_TYPES.get(media_type)
     if expected_format is None:
@@ -45,3 +45,5 @@ def validate_image(data: bytes, content_type: str | None) -> None:
         raise
     except (OSError, ValueError, SyntaxError, EOFError, StructError, OverflowError) as exc:
         raise InvalidImage("Uploaded file contains invalid or corrupted image data") from exc
+
+    return media_type

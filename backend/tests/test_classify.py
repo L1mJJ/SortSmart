@@ -9,22 +9,33 @@ from backend.app.main import app
 client = TestClient(app)
 
 
-def test_submit_image():
+def test_submit_image(monkeypatch):
+    monkeypatch.setenv("SORTSMART_CLASSIFIER", "mock")
     with BytesIO() as buffer, Image.new("RGB", (2, 2)) as image:
         image.save(buffer, format="JPEG")
         payload = buffer.getvalue()
 
     response = client.post(
-        "/api/classify", files={"image": ("plastic_bottle.jpg", payload, "image/jpeg")}
+        "/api/classify", files={"image": ("unrelated-name.jpg", payload, "image/jpeg")}
     )
 
     assert response.status_code == 200
+    assert response.headers["X-SortSmart-Classifier"] == "mock"
     assert response.json() == {
         "success": True,
-        "message": "Image received successfully",
-        "filename": "plastic_bottle.jpg",
-        "content_type": "image/jpeg",
-        "size": len(payload),
+        "result": {
+            "item": "Plastic beverage bottle",
+            "category": "plastic",
+            "explanation": "Mock classification result for development testing only.",
+            "uncertain": False,
+        },
+        "guidance": {
+            "preparation": [
+                "Empty the container.",
+                "Clean and remove excess residue.",
+            ],
+            "disposal": "Check whether the plastic type is accepted by local recycling collectors.",
+        },
     }
 
 

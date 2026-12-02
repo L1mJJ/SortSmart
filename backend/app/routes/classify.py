@@ -1,7 +1,15 @@
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
 
+from .. import config
+from ..schemas import ClassificationResponse
+from ..services.classification_service import (
+    ClassifierUnavailable,
+    InvalidClassificationResponse,
+    classify_image,
+)
+from ..services.guidance_service import GuidanceUnavailable, get_guidance
 from ..utils.image_validation import InvalidImage, UnsupportedImageType, validate_image
 
 
@@ -10,9 +18,8 @@ MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
 
 @router.post("/classify")
-def submit_image(image: Annotated[UploadFile, File()]) -> dict[str, bool | str | int | None]:
+def submit_image(image: Annotated[UploadFile, File()], response: Response) -> ClassificationResponse:
     try:
-        filename = image.filename
         content_type = image.content_type
         data = image.file.read(MAX_IMAGE_SIZE + 1)
     finally:
@@ -28,16 +35,33 @@ def submit_image(image: Annotated[UploadFile, File()]) -> dict[str, bool | str |
         )
 
     try:
-        validate_image(data, content_type)
+        media_type = validate_image(data, content_type)
     except UnsupportedImageType as exc:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail=str(exc)) from exc
     except InvalidImage as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    return {
-        "success": True,
-        "message": "Image received successfully",
-        "filename": filename,
-        "content_type": content_type,
-        "size": size,
-    }
+    try:
+        provider = config.get_classification_provider()
+        if provider is None:
+            raise ClassifierUnavailable
+        result = classify_image(provider, data, media_type)
+    except ClassifierUnavailable as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, detail="Classification service is unavailable"
+        ) from exc
+    except InvalidClassificationResponse as exc:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY, detail="Classification provider returned an invalid response"
+        ) from exc
+
+    guidance_category = "general_waste" if result.uncertain else result.category
+    try:
+        guidance = get_guidance(guidance_category)
+    except GuidanceUnavailable as exc:
+        raise HTTPException(
+            status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Recycling guidance is unavailable"
+        ) from exc
+
+    response.headers["X-SortSmart-Classifier"] = provider.name
+    return ClassificationResponse(result=result, guidance=guidance)

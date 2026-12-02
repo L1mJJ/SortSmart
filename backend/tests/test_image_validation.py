@@ -23,15 +23,16 @@ def make_image(image_format: str) -> bytes:
     ("PNG", "image/png"),
     ("WEBP", "image/webp"),
 ])
-def test_supported_image_formats(image_format: str, media_type: str):
+def test_supported_image_formats(monkeypatch, image_format: str, media_type: str):
+    monkeypatch.setenv("SORTSMART_CLASSIFIER", "mock")
     payload = make_image(image_format)
     response = client.post(
         "/api/classify", files={"image": ("upload.bin", payload, media_type)}
     )
 
     assert response.status_code == 200
-    assert response.json()["content_type"] == media_type
-    assert response.json()["size"] == len(payload)
+    assert response.json()["success"] is True
+    assert response.headers["X-SortSmart-Classifier"] == "mock"
 
 
 @pytest.mark.parametrize("image_format, media_type", [
