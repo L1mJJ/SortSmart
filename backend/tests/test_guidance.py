@@ -1,4 +1,5 @@
 import json
+import re
 from io import BytesIO
 
 import pytest
@@ -24,7 +25,11 @@ def test_guidance_for_supported_category(category):
     assert guidance.preparation
     assert all(instruction.strip() for instruction in guidance.preparation)
     assert guidance.disposal.strip()
-    assert stored["source"] == "Pending verification"
+    assert stored["local_acceptance"].strip()
+    assert re.search(
+        r"https://(?:www\.selkitar\.com\.my|www\.ipc\.com\.my|(?:ewaste|www)\.doe\.gov\.my)/[^\s]+",
+        stored["source"],
+    )
 
 
 def test_general_guidance_advises_verification():
@@ -32,6 +37,16 @@ def test_general_guidance_advises_verification():
 
     assert any("verify the material" in instruction for instruction in guidance.preparation)
     assert "Consult an appropriate local disposal provider" in guidance.disposal
+    assert "registered or authorized household e-waste collector" in guidance.disposal
+    assert "dedicated collection service" in guidance.disposal
+
+
+def test_glass_guidance_distinguishes_provider_acceptance():
+    guidance = guidance_service.get_guidance("glass")
+
+    assert "IPC accepts certain food and beverage glass bottles and jars" in guidance.disposal
+    assert "SELKitar excludes glass" in guidance.disposal
+    assert "mirrors, ceramics and cookware" in guidance.disposal
 
 
 @pytest.mark.parametrize("problem", [

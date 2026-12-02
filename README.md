@@ -33,8 +33,8 @@ A successful mock request returns `200` with `X-SortSmart-Classifier: mock` and 
     "uncertain": false
   },
   "guidance": {
-    "preparation": ["Empty the container.", "Clean and remove excess residue."],
-    "disposal": "Check whether the plastic type is accepted by local recycling collectors."
+    "preparation": ["Empty the container.", "Remove residue, then clean and dry the container where appropriate."],
+    "disposal": "Confirm that your local recycling collector accepts the plastic type and item before putting it out or dropping it off."
   }
 }
 ```
@@ -84,5 +84,6 @@ python -m pip check
 On other systems, run `python -m pytest backend/tests -v` and `python -m pip check`.
 
 - The 5 MiB limit applies to the image after multipart parsing. Larger requests or extra parts can still consume network bandwidth and parser memory or temporary storage before the route runs. For deployment, evaluate a total request-body limit at the ingress with room for multipart overhead, along with upload timeouts and resource limits suitable for the host.
-- Recycling guidance and its source fields are provisional. Member 5 still needs to verify the sources and local guidance before publication.
+- The initial Malaysian recycling guidance and its sources were reviewed on **2 December 2026** and documented in `backend/data/recycling_guidance.json`. The guidance draws on provider-specific preparation and acceptance information. Confirm acceptance and handling with the local provider because these vary by item and collection programme. For example, IPC accepts certain food and beverage glass bottles and jars, while SELKitar excludes glass. Final group review with Member 5 remains outstanding before publication. [SELKitar preparation guidance](https://www.selkitar.com.my/en), [SELKitar accepted and excluded items](https://www.selkitar.com.my/en/barangan-kitar-semula), [IPC Recycling & Buy-Back Centre terms](https://www.ipc.com.my/services/recycling-buy-back-center/termsconditions/).
+- The Department of Environment Malaysia references were reviewed using indexed excerpts because direct retrieval was unavailable. Its household e-waste guidance supports using registered or authorized collectors. The scheduled waste guidelines provide background for specialized handling. Ask the local authority which dedicated service can handle a specific hazardous household item. [Household e-waste collection](https://ewaste.doe.gov.my/about/where-can-i-discharge-recycle-e-waste/), [Scheduled waste guidelines](https://www.doe.gov.my/en/scheduled-waste-guidelines/).
 - The pinned FastAPI `0.165.0`, Starlette `1.10.0`, and HTTPX `0.29.0` pass `pip check`. Starlette warns that its `TestClient` fallback to HTTPX is deprecated and points to `httpx2`. This is a non-blocking test maintenance issue for a separate compatibility evaluation.

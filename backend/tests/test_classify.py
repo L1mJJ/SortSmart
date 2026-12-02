@@ -38,9 +38,9 @@ def test_submit_image(monkeypatch):
         "guidance": {
             "preparation": [
                 "Empty the container.",
-                "Clean and remove excess residue.",
+                "Remove residue, then clean and dry the container where appropriate.",
             ],
-            "disposal": "Check whether the plastic type is accepted by local recycling collectors.",
+            "disposal": "Confirm that your local recycling collector accepts the plastic type and item before putting it out or dropping it off.",
         },
     }
 
