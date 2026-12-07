@@ -1,7 +1,19 @@
 import pytest
 
 from backend.app import config
+from backend.app.services.gemini_classifier import GeminiClassifier
 from backend.app.services.mock_classifier import MockClassifier
+
+
+@pytest.fixture(autouse=True)
+def _reset_config_state():
+    config._local_settings.cache_clear()
+    if hasattr(config, "close_classification_provider"):
+        config.close_classification_provider()
+    yield
+    config._local_settings.cache_clear()
+    if hasattr(config, "close_classification_provider"):
+        config.close_classification_provider()
 
 
 def test_default_configuration():
@@ -13,7 +25,10 @@ def test_default_configuration():
     ("setting", "expected"),
     [
         ("http://localhost:5173", ["http://localhost:5173"]),
-        ("http://127.0.0.1:8080,https://frontend.example", ["http://127.0.0.1:8080", "https://frontend.example"]),
+        (
+            "http://127.0.0.1:8080,https://frontend.example",
+            ["http://127.0.0.1:8080", "https://frontend.example"],
+        ),
         (" ,  https://frontend.example  , , ", ["https://frontend.example"]),
         (" , , ", []),
         ("https://frontend.example,HTTPS://FRONTEND.EXAMPLE:443", ["https://frontend.example"]),
@@ -28,14 +43,25 @@ def test_allowed_origins(monkeypatch, setting, expected):
 @pytest.mark.parametrize(
     "origin",
     [
-        "*", "https://*.example", "null", "ftp://frontend.example",
-        "frontend.example", "https://", "https://two words.example",
-        "https://frontend.example/", "https://frontend.example/path",
-        "https://frontend.example?", "https://frontend.example#",
-        "https://frontend.example?query=secret", "https://frontend.example#fragment",
-        "https://user:secret@frontend.example", "https://frontend.example:",
-        "https://frontend.example:99999", "https://bad-.example",
-        "http://[::bad::]", "http://999.0.0.1",
+        "*",
+        "https://*.example",
+        "null",
+        "ftp://frontend.example",
+        "frontend.example",
+        "https://",
+        "https://two words.example",
+        "https://frontend.example/",
+        "https://frontend.example/path",
+        "https://frontend.example?",
+        "https://frontend.example#",
+        "https://frontend.example?query=secret",
+        "https://frontend.example#fragment",
+        "https://user:secret@frontend.example",
+        "https://frontend.example:",
+        "https://frontend.example:99999",
+        "https://bad-.example",
+        "http://[::bad::]",
+        "http://999.0.0.1",
     ],
 )
 def test_invalid_origin_is_rejected_without_echoing_configuration(app_factory, monkeypatch, origin):
@@ -61,3 +87,21 @@ def test_dotenv_fallback_and_process_precedence(monkeypatch):
     assert config.get_allowed_origins() == ["https://process.example"]
     monkeypatch.setenv("SORTSMART_ALLOWED_ORIGINS", "")
     assert config.get_allowed_origins() == []
+
+
+def test_gemini_provider_selected_when_api_key_present(monkeypatch):
+    monkeypatch.setenv("SORTSMART_CLASSIFIER", "  GEMINI  ")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+
+    provider = config.get_classification_provider()
+
+    assert isinstance(provider, GeminiClassifier)
+    assert provider.name == "gemini"
+
+
+def test_gemini_provider_without_api_key_returns_none(monkeypatch):
+    monkeypatch.setenv("SORTSMART_CLASSIFIER", "gemini")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(config, "_local_settings", lambda _path: {})
+
+    assert config.get_classification_provider() is None
