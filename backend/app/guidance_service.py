@@ -13,7 +13,7 @@ from backend.app.schemas import (
     StoredRecyclingGuidance,
 )
 
-GUIDANCE_PATH = Path(__file__).resolve().parents[2] / "data" / "recycling_guidance.json"
+GUIDANCE_PATH = Path(__file__).resolve().parents[1] / "data" / "recycling_guidance.json"
 ALL_CATEGORIES: tuple[MaterialCategory, ...] = get_args(MaterialCategory)
 
 
