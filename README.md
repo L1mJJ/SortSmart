@@ -1,28 +1,47 @@
 # SortSmart
 
-## Backend setup
+## Run SortSmart locally
 
-Use Python 3.13 from the repository root. Create a virtual environment and install the pinned backend dependencies.
+Install Git and Python 3.13. Use two terminals, one for the FastAPI backend and one for the frontend. Run the following commands in order and resolve any command errors before continuing.
+
+### 1. Clone and install the backend
+
+In Windows PowerShell, use the virtual environment's Python directly. This requires no activation or PowerShell execution policy changes.
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r backend/requirements.txt
-Copy-Item .env.example .env
-python -m uvicorn backend.app.main:app --reload
+git clone --branch integration/full-system https://github.com/L1mJJ/SortSmart.git
+Set-Location SortSmart
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+if (-not (Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
 ```
 
-On macOS or Linux, run the following from the repository root.
+If the Windows Python launcher (`py`) is unavailable, check that `python --version` reports Python 3.13, then use `python -m venv .venv`.
+
+On macOS or Linux, use a terminal with a POSIX-compatible shell such as Bash or Zsh.
 
 ```sh
+git clone --branch integration/full-system https://github.com/L1mJJ/SortSmart.git
+cd SortSmart
 python3.13 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r backend/requirements.txt
-cp .env.example .env
-python -m uvicorn backend.app.main:app --reload
+./.venv/bin/python -m pip install -r backend/requirements.txt
+if [ ! -e .env ] && [ ! -L .env ]; then
+  cp .env.example .env
+fi
 ```
 
-Copy the example only when creating a new local configuration. It explicitly enables the mock classifier and leaves the frontend allowlist empty. The backend reads `.env` from the repository root regardless of the working directory. Process environment values take precedence, including empty values. For example, set `$env:SORTSMART_CLASSIFIER = 'mock'` in PowerShell or `export SORTSMART_CLASSIFIER=mock` in a POSIX shell to enable the mock without a file. For Gemini, set `SORTSMART_CLASSIFIER=gemini` and supply `GEMINI_API_KEY` in the ignored local `.env`, the backend process environment, or a deployment secret store. Restart the backend after changing any of these settings.
+### 2. Configure mock mode and start FastAPI
+
+Open the repository-root `.env` in a text editor. The copy commands preserve an existing file. Set or update these two entries, keeping any other settings you need.
+
+```dotenv
+SORTSMART_CLASSIFIER=mock
+SORTSMART_ALLOWED_ORIGINS=http://127.0.0.1:5500
+```
+
+The template selects mock mode and starts with an empty origin allowlist. The browser needs the exact origin above, with no trailing slash. The backend reads the repository-root `.env` and gives inherited process environment variables precedence over it, even when a process variable is empty. If you want the file to control the settings, clear conflicting overrides in the terminal that launches the backend. In PowerShell, use `Remove-Item Env:SORTSMART_CLASSIFIER, Env:SORTSMART_ALLOWED_ORIGINS -ErrorAction SilentlyContinue`. In a POSIX shell, use `unset SORTSMART_CLASSIFIER SORTSMART_ALLOWED_ORIGINS`. The same precedence applies to `GEMINI_API_KEY`.
+
+For Gemini mode, use `SORTSMART_CLASSIFIER=gemini` and configure a valid `GEMINI_API_KEY` privately in the ignored local `.env`, the backend process environment, or a deployment secret store. Keep the key out of Git, frontend code, terminal command history, and shared output. After any classifier, key, or CORS change, stop FastAPI with Ctrl+C and start it again from the terminal with the intended settings.
 
 | Variable | Behavior |
 | --- | --- |
@@ -30,7 +49,53 @@ Copy the example only when creating a new local configuration. It explicitly ena
 | `SORTSMART_ALLOWED_ORIGINS` | Optional comma-separated HTTP or HTTPS origins. Spaces around entries, empty entries, and duplicates are ignored. Each origin must contain a host and may contain a port. Wildcards, paths (including trailing slashes), queries, fragments, and user information cause startup to fail. An empty list grants no cross-origin access. |
 | `GEMINI_API_KEY` | Required in Gemini mode. A missing or blank key causes valid image uploads to return `503`. Mock mode requires no key. Keep real keys out of Git, frontend code, and logs. |
 
-The local API base URL is `http://127.0.0.1:8000` and its same-origin Swagger UI is at `http://127.0.0.1:8000/docs`. Git ignores the real `.env` and allows the `.env.example` template to be shared.
+Start FastAPI from the repository root and leave it running.
+
+Windows PowerShell
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+macOS or Linux
+
+```sh
+./.venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000/api/health` to check that FastAPI is responding. Swagger UI is at `http://127.0.0.1:8000/docs`.
+
+### 3. Serve the frontend from a temporary directory
+
+In a second terminal, go to the root of your SortSmart clone. Create a fresh directory in your system temporary area and copy the public `SortSmart.html` into it. The page currently needs only this local file. Serve only that directory so the repository, `.git`, backend files, virtual environment, and `.env` credentials stay outside the web server's document root. If the frontend later needs local assets, copy only the public assets it references.
+
+Windows PowerShell
+
+```powershell
+$frontendDir = Join-Path ([System.IO.Path]::GetTempPath()) ("sortsmart-frontend-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $frontendDir -ErrorAction Stop | Out-Null
+Copy-Item -LiteralPath SortSmart.html -Destination $frontendDir -ErrorAction Stop
+.\.venv\Scripts\python.exe -m http.server 5500 --bind 127.0.0.1 --directory "$frontendDir"
+```
+
+macOS or Linux
+
+```sh
+frontend_dir=$(mktemp -d /tmp/sortsmart-frontend.XXXXXXXX) &&
+  cp SortSmart.html "$frontend_dir/" &&
+  ./.venv/bin/python -m http.server 5500 --bind 127.0.0.1 --directory "$frontend_dir"
+```
+
+Open `http://127.0.0.1:5500/SortSmart.html` in your browser. The page loads React, ReactDOM, and Babel from external CDN libraries and needs internet access when those libraries are uncached. It requires neither `npm install` nor `npm run build`.
+
+Upload a valid JPEG, PNG, or WebP. In mock mode, every valid image should display the same **Plastic beverage bottle** result, the **plastic** category, and plastic recycling guidance. Mock mode uses a fixed fixture and performs no image recognition. When finished, press Ctrl+C in each server terminal. You can then delete the temporary frontend directory.
+
+### Troubleshooting
+
+- If a server reports that its address is already in use, stop the process using that port or close an earlier SortSmart server. The frontend calls port `8000` and this setup allows the frontend origin on port `5500`.
+- If the page is blank, check the browser console and network panel for blocked or failed CDN downloads. If the page returns `404`, check that `SortSmart.html` was copied into the directory passed to `--directory`.
+- If classification fails in the browser, check the API health URL and confirm that the browser opened the exact `http://127.0.0.1:5500` origin. Opening the HTML directly or using `localhost` gives a different origin. Check the allowlist and environment overrides, then restart FastAPI.
+- If a valid upload returns `503`, check that the running backend has `mock` selected for the local smoke test. In Gemini mode, check the server-side key configuration and provider availability without sharing the key.
 
 ## API and frontend handover (Member 2)
 
@@ -83,16 +148,18 @@ For a separately hosted frontend, confirm its exact scheme, host, and port for e
 
 For allowed origins, CORS permits `GET` and `POST`, allows `Content-Type` for uploads alongside standard CORS-safelisted headers, and exposes `X-SortSmart-Classifier`. Credentialed CORS is disabled. CORS governs which browser scripts can read cross-origin responses. Use separate authentication and network controls where access restrictions are required. Requests from command-line clients can still reach the API.
 
-To verify locally, open Swagger UI and submit a valid JPEG, PNG, or WebP to `POST /api/classify`. With mock mode enabled, expect `200` and `X-SortSmart-Classifier: mock`. To check CORS, add `http://localhost:5173` as a temporary example origin and restart. Run the following with `curl` on macOS/Linux or `curl.exe` on Windows.
+To verify locally, open Swagger UI and submit a valid JPEG, PNG, or WebP to `POST /api/classify`. With mock mode enabled, expect `200` and `X-SortSmart-Classifier: mock`. To check CORS with the local frontend configuration above, run the following with `curl` on macOS/Linux or substitute `curl.exe` on Windows. Replace `sample.png` with the path to a valid PNG.
 
 ```sh
-curl -i -X OPTIONS http://127.0.0.1:8000/api/classify -H "Origin: http://localhost:5173" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type"
-curl -i http://127.0.0.1:8000/api/classify -H "Origin: http://localhost:5173" -F "image=@sample.png"
+curl -i -X OPTIONS http://127.0.0.1:8000/api/classify -H "Origin: http://127.0.0.1:5500" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type"
+curl -i http://127.0.0.1:8000/api/classify -H "Origin: http://127.0.0.1:5500" -F "image=@sample.png"
 ```
 
-Expect `200` and `Access-Control-Allow-Origin: http://localhost:5173` on both responses. The upload should also expose `X-SortSmart-Classifier`. Repeat the preflight with an unlisted origin and expect `400` without `Access-Control-Allow-Origin`. With an empty allowlist, the API grants no cross-origin access and the preflight receives the route's normal `405`.
+Expect `200` and `Access-Control-Allow-Origin: http://127.0.0.1:5500` on both responses. The upload should also expose `X-SortSmart-Classifier`. Repeat the preflight with an unlisted origin and expect `400` without `Access-Control-Allow-Origin`. With an empty allowlist, the API grants no cross-origin access and the preflight receives the route's normal `405`.
 
 ## Gemini provider (Member 4)
+
+Live Gemini classification remains pending verification by Member 4, who owns the Gemini integration.
 
 - The backend uses `google-genai==3.8.0`, installed through `backend/requirements.txt`, to send validated images to `gemini-2.5-flash`. Successful requests include `X-SortSmart-Classifier: gemini`.
 - Gemini uses the shared `ClassificationResult` schema for structured output. The backend selects local guidance for the returned category, with general guidance when the result is uncertain.
@@ -101,15 +168,17 @@ Expect `200` and `Access-Control-Allow-Origin: http://localhost:5173` on both re
 
 ## Tests and known limitations
 
-Run the backend suite and check the environment from the repository root with the virtual environment active. On Windows, a fresh temporary directory for each full run avoids the known permissions issue with reused pytest directories.
+The frontend and backend were integrated and manually tested in mock mode. A fresh backend dependency installation was verified, and all 149 backend automated tests passed.
+
+Run the backend suite and check the environment from the repository root. On Windows, give each run a fresh pytest temporary directory to avoid the known permissions issue with reused directories.
 
 ```powershell
 $testTemp = ".venv/pytest-temp-$([guid]::NewGuid().ToString('N'))"
-python -m pytest backend/tests -v --basetemp="$testTemp" -p no:cacheprovider
-python -m pip check
+.\.venv\Scripts\python.exe -m pytest backend/tests -v --basetemp="$testTemp" -p no:cacheprovider
+.\.venv\Scripts\python.exe -m pip check
 ```
 
-On other systems, run `python -m pytest backend/tests -v` and `python -m pip check`.
+On macOS or Linux, run `./.venv/bin/python -m pytest backend/tests -v` and `./.venv/bin/python -m pip check`.
 
 Automated Gemini tests simulate SDK responses and failures. They require no API key and make no live Gemini requests.
 
