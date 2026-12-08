@@ -1,0 +1,56 @@
+{
+  "plastic": {
+    "preparation": [
+      "Empty the container.",
+      "Remove residue, then clean and dry the container where appropriate."
+    ],
+    "disposal": "Confirm that your local recycling collector accepts the plastic type and item before putting it out or dropping it off.",
+    "local_acceptance": "Ask which plastic types and item formats are accepted. IPC lists specific types and formats, and SELKitar lists exclusions such as polystyrene and black plastic bags.",
+    "source": "KDEB Waste Management SELKitar preparation and accepted items: https://www.selkitar.com.my/en and https://www.selkitar.com.my/en/barangan-kitar-semula | IPC Recycling and Buy-Back Centre accepted items: https://www.ipc.com.my/services/recycling-buy-back-center/termsconditions/"
+  },
+  "paper": {
+    "preparation": [
+      "Keep paper clean and dry, and separate it from food and wet waste.",
+      "Keep used tissues out of paper recycling."
+    ],
+    "disposal": "Set clean, dry paper out for recycling or take it to a drop-off point that accepts that type of paper.",
+    "local_acceptance": "Check separately for coated, laminated or shredded paper.",
+    "source": "KDEB Waste Management SELKitar preparation and accepted items: https://www.selkitar.com.my/en and https://www.selkitar.com.my/en/barangan-kitar-semula"
+  },
+  "cardboard": {
+    "preparation": [
+      "Empty and flatten boxes.",
+      "Keep cardboard dry and free from food residue."
+    ],
+    "disposal": "Confirm that a local recycling collector accepts the cardboard before setting it out.",
+    "local_acceptance": "Ask whether the collector accepts coated or lined cardboard and how to handle soiled boxes.",
+    "source": "KDEB Waste Management SELKitar preparation and accepted items: https://www.selkitar.com.my/en and https://www.selkitar.com.my/en/barangan-kitar-semula | IPC Recycling and Buy-Back Centre accepted items: https://www.ipc.com.my/services/recycling-buy-back-center/termsconditions/"
+  },
+  "glass": {
+    "preparation": [
+      "Empty and clean intact food or beverage glass bottles and jars.",
+      "Handle glass carefully to avoid breakage. Keep broken glass separate and ask the disposal provider how to handle it safely."
+    ],
+    "disposal": "Check that your collector or drop-off point accepts the packaging before recycling it. IPC accepts certain food and beverage glass bottles and jars, while SELKitar excludes glass. Ask separately how to dispose of mirrors, ceramics and cookware, and keep them out of packaging glass recycling.",
+    "local_acceptance": "Confirm the accepted glass packaging and handling instructions with the provider. IPC also excludes household glassware and window glass.",
+    "source": "IPC Recycling and Buy-Back Centre glass acceptance and exclusions: https://www.ipc.com.my/services/recycling-buy-back-center/termsconditions/ | KDEB Waste Management SELKitar exclusions: https://www.selkitar.com.my/en/barangan-kitar-semula"
+  },
+  "metal": {
+    "preparation": [
+      "Empty, clean and dry food and beverage cans.",
+      "Ask the disposal provider how to handle sharp, pressurised or contaminated items."
+    ],
+    "disposal": "Recycle cans through a collector or drop-off point that accepts them. Check local acceptance with a recycling collector or scrap facility before sending other metal products.",
+    "local_acceptance": "Ask which metal items are accepted and whether they require separate collection.",
+    "source": "KDEB Waste Management SELKitar preparation and accepted items: https://www.selkitar.com.my/en and https://www.selkitar.com.my/en/barangan-kitar-semula | IPC Recycling and Buy-Back Centre accepted items: https://www.ipc.com.my/services/recycling-buy-back-center/termsconditions/"
+  },
+  "general_waste": {
+    "preparation": [
+      "Check the label or packaging to verify the material.",
+      "Separate potentially recyclable items from other waste while you confirm how to dispose of them."
+    ],
+    "disposal": "Consult an appropriate local disposal provider or local authority to confirm how to handle the item. Use a registered or authorized household e-waste collector for electronics. For suspected hazardous waste, ask the local authority which dedicated collection service can handle it.",
+    "local_acceptance": "Confirm that the local service or dedicated collection channel accepts the specific item before handing it over.",
+    "source": "KDEB Waste Management SELKitar separation guidance: https://www.selkitar.com.my/en | Department of Environment Malaysia household e-waste collection: https://ewaste.doe.gov.my/about/where-can-i-discharge-recycle-e-waste/ | Department of Environment Malaysia scheduled waste reference: https://www.doe.gov.my/en/scheduled-waste-guidelines/"
+  }
+}
