@@ -737,8 +737,8 @@
           setErrorMsg('Please select a valid image file (JPG, PNG, or WEBP).');
           return;
         }
-        if (file.size > 10 * 1024 * 1024) {
-          setErrorMsg('File size exceeds 10 MB limit.');
+        if (file.size > 5 * 1024 * 1024) {
+          setErrorMsg('File size exceeds 5 MB limit.');
           return;
         }
 
@@ -791,7 +791,7 @@
               >
                 <div className="dropzone-icon">📷</div>
                 <p className="dropzone-title">Click to upload or drag &amp; drop a waste photo</p>
-                <span className="dropzone-hint">Supports JPG, PNG, WEBP (Max 10 MB)</span>
+                <span className="dropzone-hint">Supports JPG, PNG, WEBP (Max 5 MB)</span>
               </div>
             ) : (
               <div className="preview-card">
@@ -843,10 +843,48 @@
     function App() {
       const [page, setPage] = useState('home');
 
+      const [isSubmitting, setIsSubmitting] = useState(false);
+      const [apiError, setApiError] = useState('');
+      const [classificationData, setClassificationData] = useState(null);
+
       // Member 2 hooks their FastAPI submission + results display here
-      const handleImageSubmit = (file) => {
-        console.log('Submitted file for Member 2 backend call:', file);
-        alert(`Ready to identify: ${file.name}`);
+      const handleImageSubmit = async (file) => {
+        setIsSubmitting(true);
+        setApiError('');
+        setClassificationData(null);
+
+        // 1. Pack the file with key 'image' for FastAPI
+        const formData = new FormData();
+        formData.append('image', file);
+
+        try {
+          // 2. Send across port 8000
+          const response = await fetch('http://127.0.0.1:8000/api/classify', {
+            method: 'POST',
+            body: formData
+          });
+
+          const data = await response.json();
+
+          // 3. Handle server validation or status errors
+          if (!response.ok) {
+            let errorText = 'Classification failed.';
+            if (typeof data.detail === 'string') {
+              errorText = data.detail;
+            } else if (Array.isArray(data.detail)) {
+              errorText = data.detail.map((err) => err.msg).join(', ');
+            }
+            setApiError(errorText);
+            return;
+          }
+
+          // 4. Store the successful JSON data
+          setClassificationData(data);
+        } catch (err) {
+          setApiError('Unable to connect to the backend server. Make sure FastAPI is running on port 8000.');
+        } finally {
+          setIsSubmitting(false);
+        }
       };
 
       return (
@@ -863,10 +901,77 @@
                   Upload a clear photo of a waste item to identify its material and receive tailored cleaning and disposal instructions.
                 </p>
 
-                {/* Image Upload Interface placed right below the text and above Back to Homepage */}
-                <ImageUploadSection onSubmitImage={handleImageSubmit} isSubmitting={false} />
+        <ImageUploadSection onSubmitImage={handleImageSubmit} isSubmitting={isSubmitting} />
 
-                {/* Member 2 can render Classification Results & Recycling Guidance right here */}
+        {/* Network or validation error */}
+        {apiError && <p className="upload-error-msg">{apiError}</p>}
+
+        {/* Results Card */}
+        {classificationData && (
+          <div style={{
+            marginTop: '2rem',
+            textAlign: 'left',
+            border: '1px solid #d5ebe0',
+            borderRadius: '20px',
+            padding: '1.75rem',
+            background: '#eaf7f0'
+          }}>
+            {classificationData.result?.uncertain && (
+              <div style={{
+                background: '#fef3c7',
+                border: '1px solid #fde68a',
+                color: '#92400e',
+                padding: '0.6rem 0.9rem',
+                borderRadius: '10px',
+                marginBottom: '1rem',
+                fontWeight: 600,
+                fontSize: '0.86rem'
+              }}>
+                ⚠️ The AI classifier has low certainty on this item. Please follow the general disposal advice below.
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #d5ebe0', paddingBottom: '0.85rem' }}>
+              <span style={{ fontSize: '1.3rem', fontWeight: 800, color: '#145c3b' }}>
+                {classificationData.result?.item}
+              </span>
+              <span style={{
+                background: '#145c3b',
+                color: '#ffffff',
+                fontWeight: 700,
+                fontSize: '0.82rem',
+                padding: '0.35rem 0.85rem',
+                borderRadius: '999px',
+                textTransform: 'uppercase'
+              }}>
+                {classificationData.result?.category}
+              </span>
+            </div>
+
+            <div style={{ fontWeight: 700, color: '#145c3b', marginTop: '1rem', marginBottom: '0.25rem', fontSize: '0.9rem' }}>
+              AI ANALYSIS
+            </div>
+            <p style={{ color: '#113826', fontSize: '0.95rem' }}>
+              {classificationData.result?.explanation}
+            </p>
+
+            <div style={{ fontWeight: 700, color: '#145c3b', marginTop: '1rem', marginBottom: '0.25rem', fontSize: '0.9rem' }}>
+              PREPARATION STEPS
+            </div>
+            <ul style={{ paddingLeft: '1.35rem', color: '#113826', fontSize: '0.95rem' }}>
+              {classificationData.guidance?.preparation?.map((step, idx) => (
+                <li key={idx} style={{ marginBottom: '0.25rem' }}>{step}</li>
+              ))}
+            </ul>
+
+            <div style={{ fontWeight: 700, color: '#145c3b', marginTop: '1rem', marginBottom: '0.25rem', fontSize: '0.9rem' }}>
+              DISPOSAL RECOMMENDATION
+            </div>
+            <p style={{ color: '#113826', fontSize: '0.95rem' }}>
+              {classificationData.guidance?.disposal}
+            </p>
+          </div>
+        )}
 
                 <div className="back-home-divider">
                   <button
