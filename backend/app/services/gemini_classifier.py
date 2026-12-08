@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import json
 import threading
-from typing import Any
 
 from google import genai
 from google.genai import types
@@ -12,15 +10,6 @@ from ..schemas import ClassificationResult
 from .classification_service import (
     ClassifierUnavailable,
     InvalidClassificationResponse,
-)
-
-ALLOWED_CATEGORIES = (
-    "plastic",
-    "paper",
-    "glass",
-    "metal",
-    "e_waste",
-    "general_waste",
 )
 
 SYSTEM_PROMPT = (
@@ -109,17 +98,6 @@ class GeminiClassifier:
             raise InvalidClassificationResponse("Empty response from Gemini")
 
         try:
-            payload: Any = json.loads(raw_text)
-        except json.JSONDecodeError as exc:
-            raise InvalidClassificationResponse("Malformed JSON from Gemini") from exc
-
-        if not isinstance(payload, dict) or not isinstance(payload.get("uncertain"), bool):
-            raise InvalidClassificationResponse("Invalid candidate fields from Gemini")
-
-        if payload.get("category") not in ALLOWED_CATEGORIES:
-            raise InvalidClassificationResponse("Invalid category from Gemini")
-
-        try:
-            return ClassificationResult.model_validate(payload)
+            return ClassificationResult.model_validate_json(raw_text)
         except ValidationError as exc:
             raise InvalidClassificationResponse("Schema validation failed") from exc

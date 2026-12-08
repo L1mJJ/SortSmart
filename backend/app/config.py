@@ -7,7 +7,7 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
-from .services.classification_service import ClassificationProvider, ClassifierUnavailable
+from .services.classification_service import ClassificationProvider
 from .services.gemini_classifier import GeminiClassifier
 from .services.mock_classifier import MockClassifier
 
@@ -77,44 +77,40 @@ def get_allowed_origins() -> list[str]:
 def get_classification_provider() -> ClassificationProvider | None:
     global _CACHED_PROVIDER, _CACHED_KEY
 
-    raw_name = _get_setting("SORTSMART_CLASSIFIER")
-    provider_name = (raw_name if raw_name is not None else "mock").strip().lower()
-    api_key = (_get_setting("GEMINI_API_KEY") or "").strip()
+    provider_name = (_get_setting("SORTSMART_CLASSIFIER") or "").strip().lower()
+    api_key = (_get_setting("GEMINI_API_KEY") or "").strip() if provider_name == "gemini" else ""
     cache_key = (provider_name, api_key)
 
     with _PROVIDER_LOCK:
         if _CACHED_PROVIDER is not None and _CACHED_KEY == cache_key:
             return _CACHED_PROVIDER
 
-        if _CACHED_PROVIDER is not None and hasattr(_CACHED_PROVIDER, "close"):
-            try:
-                _CACHED_PROVIDER.close()
-            except Exception:
-                pass
-            _CACHED_PROVIDER = None
+        _clear_cached_provider()
 
         if provider_name == "mock":
-            provider: ClassificationProvider = MockClassifier()
-        elif provider_name == "gemini":
-            if not api_key:
-                raise ClassifierUnavailable("GEMINI_API_KEY is not configured")
-            provider = GeminiClassifier(api_key=api_key)
+            _CACHED_PROVIDER = MockClassifier()
+        elif provider_name == "gemini" and api_key:
+            _CACHED_PROVIDER = GeminiClassifier(api_key=api_key)
         else:
-            raise ClassifierUnavailable(f"Unsupported SORTSMART_CLASSIFIER: {provider_name}")
+            return None
 
-        _CACHED_PROVIDER = provider
         _CACHED_KEY = cache_key
         return _CACHED_PROVIDER
 
 
-def close_classification_provider() -> None:
+def _clear_cached_provider() -> None:
     global _CACHED_PROVIDER, _CACHED_KEY
 
+    provider = _CACHED_PROVIDER
+    _CACHED_PROVIDER = None
+    _CACHED_KEY = None
+    if provider is not None and hasattr(provider, "close"):
+        try:
+            provider.close()
+        except Exception:
+            pass
+
+
+def close_classification_provider() -> None:
     with _PROVIDER_LOCK:
-        if _CACHED_PROVIDER is not None and hasattr(_CACHED_PROVIDER, "close"):
-            try:
-                _CACHED_PROVIDER.close()
-            except Exception:
-                pass
-        _CACHED_PROVIDER = None
-        _CACHED_KEY = None
+        _clear_cached_provider()
