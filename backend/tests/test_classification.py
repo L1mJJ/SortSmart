@@ -1,4 +1,6 @@
+import json
 from io import BytesIO
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -112,7 +114,7 @@ def test_provider_failure(client, valid_upload, provider, error):
     assert response.json() == {"detail": "Classification service is unavailable"}
 
 
-@pytest.mark.parametrize("setting", [None, "", "unknown"])
+@pytest.mark.parametrize("setting", [None, "", "unknown", "gemini"])
 def test_provider_not_configured(client, monkeypatch, valid_upload, setting):
     if setting is None:
         monkeypatch.delenv("SORTSMART_CLASSIFIER", raising=False)
@@ -124,6 +126,26 @@ def test_provider_not_configured(client, monkeypatch, valid_upload, setting):
     assert response.status_code == 503
     assert response.json() == {"detail": "Classification service is unavailable"}
     assert "X-SortSmart-Classifier" not in response.headers
+
+
+@pytest.mark.parametrize(("uncertain", "guidance_category"), [(False, "cardboard"), (True, "general_waste")])
+def test_gemini_classification_returns_guidance(
+    client, monkeypatch, valid_upload, candidate, gemini_client, uncertain, guidance_category
+):
+    monkeypatch.setenv("SORTSMART_CLASSIFIER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    candidate.update(category="cardboard", uncertain=uncertain)
+    gemini_client.models.generate_content.return_value = SimpleNamespace(text=json.dumps(candidate))
+
+    response = client.post("/api/classify", files={"image": valid_upload})
+
+    assert response.status_code == 200
+    assert response.headers["X-SortSmart-Classifier"] == "gemini"
+    assert response.json() == {
+        "success": True,
+        "result": candidate,
+        "guidance": get_guidance(guidance_category).model_dump(),
+    }
 
 
 @pytest.mark.parametrize(("data", "media_type", "status_code"), [

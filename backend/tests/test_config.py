@@ -5,17 +5,6 @@ from backend.app.services.gemini_classifier import GeminiClassifier
 from backend.app.services.mock_classifier import MockClassifier
 
 
-@pytest.fixture(autouse=True)
-def _reset_config_state():
-    config._local_settings.cache_clear()
-    if hasattr(config, "close_classification_provider"):
-        config.close_classification_provider()
-    yield
-    config._local_settings.cache_clear()
-    if hasattr(config, "close_classification_provider"):
-        config.close_classification_provider()
-
-
 def test_default_configuration():
     assert config.get_allowed_origins() == []
     assert config.get_classification_provider() is None
@@ -99,9 +88,40 @@ def test_gemini_provider_selected_when_api_key_present(monkeypatch):
     assert provider.name == "gemini"
 
 
-def test_gemini_provider_without_api_key_returns_none(monkeypatch):
+@pytest.mark.parametrize("api_key", [None, "", "   "])
+def test_gemini_provider_without_api_key_returns_none(monkeypatch, api_key):
     monkeypatch.setenv("SORTSMART_CLASSIFIER", "gemini")
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.setattr(config, "_local_settings", lambda _path: {})
+    if api_key is not None:
+        monkeypatch.setenv("GEMINI_API_KEY", api_key)
 
     assert config.get_classification_provider() is None
+
+
+def test_provider_cache_tracks_configuration(monkeypatch, gemini_client):
+    config.ENV_PATH.write_text("GEMINI_API_KEY=test-file-key\n", encoding="utf-8")
+    monkeypatch.setenv("SORTSMART_CLASSIFIER", "gemini")
+    first = config.get_classification_provider()
+    assert isinstance(first, GeminiClassifier)
+    assert config.get_classification_provider() is first
+    first._get_client()
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-process-key")
+    second = config.get_classification_provider()
+    assert isinstance(second, GeminiClassifier)
+    assert second is not first
+    gemini_client.close.assert_called_once()
+    second._get_client()
+
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    assert config.get_classification_provider() is None
+    assert gemini_client.close.call_count == 2
+
+    monkeypatch.setenv("SORTSMART_CLASSIFIER", "mock")
+    mock = config.get_classification_provider()
+    assert isinstance(mock, MockClassifier)
+    monkeypatch.setenv("GEMINI_API_KEY", "unused-test-key")
+    assert config.get_classification_provider() is mock
+    monkeypatch.setenv("SORTSMART_CLASSIFIER", "unsupported")
+    assert config.get_classification_provider() is None
+    monkeypatch.setenv("SORTSMART_CLASSIFIER", "mock")
+    assert config.get_classification_provider() is not mock

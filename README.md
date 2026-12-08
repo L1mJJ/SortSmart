@@ -22,13 +22,13 @@ cp .env.example .env
 python -m uvicorn backend.app.main:app --reload
 ```
 
-Copy the example only when creating a new local configuration. It explicitly enables the mock classifier and leaves the frontend allowlist empty. The backend reads `.env` from the repository root regardless of the working directory. Process environment values take precedence, including empty values. For example, set `$env:SORTSMART_CLASSIFIER = 'mock'` in PowerShell or `export SORTSMART_CLASSIFIER=mock` in a POSIX shell to enable the mock without a file. Restart the backend after changing configuration.
+Copy the example only when creating a new local configuration. It explicitly enables the mock classifier and leaves the frontend allowlist empty. The backend reads `.env` from the repository root regardless of the working directory. Process environment values take precedence, including empty values. For example, set `$env:SORTSMART_CLASSIFIER = 'mock'` in PowerShell or `export SORTSMART_CLASSIFIER=mock` in a POSIX shell to enable the mock without a file. For Gemini, set `SORTSMART_CLASSIFIER=gemini` and supply `GEMINI_API_KEY` in the ignored local `.env`, the backend process environment, or a deployment secret store. Restart the backend after changing any of these settings.
 
 | Variable | Behavior |
 | --- | --- |
-| `SORTSMART_CLASSIFIER` | Set to `mock` to enable the development fixture. A valid classification upload returns `503` when the setting is missing, empty, or unsupported. |
+| `SORTSMART_CLASSIFIER` | Explicitly set `mock` for the fixed development fixture or `gemini` for Gemini image classification. A valid image upload returns `503` when the setting is missing, empty, or unsupported. |
 | `SORTSMART_ALLOWED_ORIGINS` | Optional comma-separated HTTP or HTTPS origins. Spaces around entries, empty entries, and duplicates are ignored. Each origin must contain a host and may contain a port. Wildcards, paths (including trailing slashes), queries, fragments, and user information cause startup to fail. An empty list grants no cross-origin access. |
-| `GEMINI_API_KEY` | Reserved for the future Member 4 adapter. Stage 11B does not read or use it. |
+| `GEMINI_API_KEY` | Required in Gemini mode. A missing or blank key causes valid image uploads to return `503`. Mock mode requires no key. Keep real keys out of Git, frontend code, and logs. |
 
 The local API base URL is `http://127.0.0.1:8000` and its same-origin Swagger UI is at `http://127.0.0.1:8000/docs`. Git ignores the real `.env` and allows the `.env.example` template to be shared.
 
@@ -92,13 +92,12 @@ curl -i http://127.0.0.1:8000/api/classify -H "Origin: http://localhost:5173" -F
 
 Expect `200` and `Access-Control-Allow-Origin: http://localhost:5173` on both responses. The upload should also expose `X-SortSmart-Classifier`. Repeat the preflight with an unlisted origin and expect `400` without `Access-Control-Allow-Origin`. With an empty allowlist, the API grants no cross-origin access and the preflight receives the route's normal `405`.
 
-## Gemini provider handover (Member 4)
+## Gemini provider (Member 4)
 
-- Implement the synchronous `classify(self, image_bytes: bytes, media_type: str) -> object` method and a stable `name` string suitable for the `X-SortSmart-Classifier` response header. The backend passes the original validated bytes and normalized `image/jpeg`, `image/png`, or `image/webp` media type.
-- Return a candidate with `item`, `category`, `explanation`, and `uncertain`. `ClassificationResult` requires nonempty strings for the item and explanation, one of the six category identifiers above, and a strict boolean for uncertainty. Set `uncertain` when the image or result is ambiguous so the backend can select general guidance.
-- Add an explicit provider selection through `SORTSMART_CLASSIFIER` when the adapter is implemented. The template reserves `GEMINI_API_KEY` for that integration. Supply real credentials through a server-side environment variable or deployment secret store. Keep them out of the repository, frontend, logs, and API responses.
-- Bound the provider call with an explicit request timeout. If retries are used, cap them within the overall request budget. A synchronous provider call occupies a worker thread while waiting. Initialize a reusable client per process if the SDK supports concurrent use, and close it during application shutdown. Account for SDK thread-safety and surface initialization or configuration failures as provider unavailability.
-- Raise `ClassifierUnavailable` for timeouts, transport failures, credential rejection, rate limits, or service unavailability. The endpoint returns `503`. Raise `InvalidClassificationResponse` when a completed response cannot be parsed into a candidate, or let schema validation reject a malformed candidate. Both return `502`. The client receives fixed error details for both statuses.
+- The backend uses `google-genai==3.8.0`, installed through `backend/requirements.txt`, to send validated images to `gemini-2.5-flash`. Successful requests include `X-SortSmart-Classifier: gemini`.
+- Gemini uses the shared `ClassificationResult` schema for structured output. The backend selects local guidance for the returned category, with general guidance when the result is uncertain.
+- Gemini requests are synchronous and use a 15-second timeout setting with up to one adapter retry. Provider request failures return `503` and invalid structured responses return `502`.
+- To verify Gemini manually, configure a valid server-side key, restart, and submit a non-sensitive image of a cardboard box through Swagger UI. Check the provider header, category, and matching guidance. To verify missing-key handling, set `GEMINI_API_KEY` to an empty value, restart with Gemini still selected, and expect `503` for a valid image.
 
 ## Tests and known limitations
 
@@ -111,6 +110,8 @@ python -m pip check
 ```
 
 On other systems, run `python -m pytest backend/tests -v` and `python -m pip check`.
+
+Automated Gemini tests simulate SDK responses and failures. They require no API key and make no live Gemini requests.
 
 - The 5 MiB limit applies to the image after multipart parsing. Larger requests or extra parts can still consume network bandwidth and parser memory or temporary storage before the route runs. For deployment, evaluate a total request-body limit at the ingress with room for multipart overhead, along with upload timeouts and resource limits suitable for the host.
 - The initial Malaysian recycling guidance and its sources were reviewed on **2 December 2026** and documented in `backend/data/recycling_guidance.json`. The guidance draws on provider-specific preparation and acceptance information. Confirm acceptance and handling with the local provider because these vary by item and collection programme. For example, IPC accepts certain food and beverage glass bottles and jars, while SELKitar excludes glass. Final group review with Member 5 remains outstanding before publication. [SELKitar preparation guidance](https://www.selkitar.com.my/en), [SELKitar accepted and excluded items](https://www.selkitar.com.my/en/barangan-kitar-semula), [IPC Recycling & Buy-Back Centre terms](https://www.ipc.com.my/services/recycling-buy-back-center/termsconditions/).
